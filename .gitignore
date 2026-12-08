@@ -1,0 +1,4 @@
+# OS / temporary artifacts
+.DS_Store
+*.pyc
+__pycache__/
