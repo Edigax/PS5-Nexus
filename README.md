@@ -24,7 +24,7 @@
 
 **PS5 Nexus** unifies every stage of the PS5 homebrew chain under one lightweight, cohesive architecture engineered to avoid browser memory bloat while keeping offline jailbreak entrypoints, payload chaining, browser-based payload management, and a curated payload pack cleanly connected:
 
-- **Offline entrypoints with zero bloat.** Strictly flat `#041016` dark base with zero blurred shadows or heavy compositor effects inside PS5 WebKit and YouTube Cobalt.
+- **Offline entrypoints with zero bloat & virtually instantaneous launch.** Strictly flat `#041016` dark base with zero blurred shadows or heavy compositor effects inside PS5 WebKit and YouTube Cobalt, plus near-instant payload handoff with zero post-jailbreak pause.
 - **Unified ELF loader.** Both `PS5-Nexus-WebKit` (`3.00–13.60`) and `PS5-Nexus-Y2JB` (`4.03–13.60`) hand off cleanly to `PS5-Nexus-Loader`.
 - **Zero-config Manager or custom queues.** Automatically opens `PS5-Nexus-Manager` over LAN when no `autoload.txt` queue is found.
 - **Curated essentials only.** `PS5-Nexus-Mirrors` delivers 15 verified payloads plus the one-click `ps5-nexus-mirrors-pack-v1.0.0.zip` starter archive.
@@ -35,7 +35,7 @@
 
 ### Option 1: WebKit Entrypoint (`3.00 – 13.60`)
 
-1. Download `ps5-nexus-webkit-v1.0.0.elf` or the PC host (`ps5-nexus-webkit-host-v1.0.0.exe` / `.py`) from [**PS5-Nexus-WebKit Releases**](https://github.com/Edigax/PS5-Nexus-WebKit/releases/latest).
+1. Download `ps5-nexus-webkit-v1.0.1.elf` or the PC host (`ps5-nexus-webkit-host-v1.0.1.exe` / `.py`) from [**PS5-Nexus-WebKit Releases**](https://github.com/Edigax/PS5-Nexus-WebKit/releases/latest).
 2. Run the setup host via **Settings &rarr; User's Guide** once (or send the installer ELF via `elfldr`), then reboot once and launch **PS5 Nexus WebKit** from your homescreen.
 
 ### Option 2: Y2JB Entrypoint (`4.03 – 13.60`)
