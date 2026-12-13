@@ -35,7 +35,7 @@
 
 ### Option 1: WebKit Entrypoint (`3.00 – 13.60`)
 
-1. Download `ps5-nexus-webkit-v1.0.1.elf` or the PC host (`ps5-nexus-webkit-host-v1.0.1.exe` / `.py`) from [**PS5-Nexus-WebKit Releases**](https://github.com/Edigax/PS5-Nexus-WebKit/releases/latest).
+1. Download `ps5-nexus-webkit-v1.0.0.elf` or the PC host (`ps5-nexus-webkit-host-v1.0.0.exe` / `.py`) from [**PS5-Nexus-WebKit Releases**](https://github.com/Edigax/PS5-Nexus-WebKit/releases/latest).
 2. Run the setup host via **Settings &rarr; User's Guide** once (or send the installer ELF via `elfldr`), then reboot once and launch **PS5 Nexus WebKit** from your homescreen.
 
 ### Option 2: Y2JB Entrypoint (`4.03 – 13.60`)
