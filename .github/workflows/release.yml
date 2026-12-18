@@ -1,0 +1,191 @@
+name: Release PS5 Nexus
+
+on:
+  push:
+    tags:
+      - 'ps5-nexus-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. ps5-nexus-v1.0.1)'
+        required: true
+        default: 'ps5-nexus-v1.0.1'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine release tag & version
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF:-}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${{ github.event.inputs.tag }}" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="ps5-nexus-v1.0.1"
+          fi
+          VERSION="${TAG#ps5-nexus-v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch latest child release assets & build bundles
+        id: bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import shutil
+          import urllib.request
+          import zipfile
+          from pathlib import Path
+
+          token = os.environ["GH_TOKEN"]
+          ver = os.environ["VERSION"]
+
+          def api_get(url):
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {token}",
+                      "User-Agent": "PS5-Nexus-Release-Bundler",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          def download(url, dest):
+              req = urllib.request.Request(
+                  url,
+                  headers={"User-Agent": "PS5-Nexus-Release-Bundler"},
+              )
+              with urllib.request.urlopen(req, timeout=180) as resp, open(dest, "wb") as f:
+                  shutil.copyfileobj(resp, f)
+              if dest.stat().st_size == 0:
+                  raise RuntimeError(f"Downloaded empty file: {dest}")
+
+          repos = {
+              "webkit": "Edigax/PS5-Nexus-WebKit",
+              "y2jb": "Edigax/PS5-Nexus-Y2JB",
+              "loader": "Edigax/PS5-Nexus-Loader",
+              "manager": "Edigax/PS5-Nexus-Manager",
+              "files": "Edigax/PS5-Nexus-Files",
+          }
+
+          work = Path("bundle_stage")
+          if work.exists():
+              shutil.rmtree(work)
+          work.mkdir()
+
+          downloaded = {}
+          tags = {}
+
+          for key, repo in repos.items():
+              rel = api_get(f"https://api.github.com/repos/{repo}/releases/latest")
+              tags[key] = rel["tag_name"]
+              dest_dir = work / key
+              dest_dir.mkdir()
+              files = []
+              for asset in rel.get("assets", []):
+                  name = asset["name"]
+                  if name == "sha256sums.txt":
+                      continue
+                  out_path = dest_dir / name
+                  download(asset["browser_download_url"], out_path)
+                  files.append(out_path)
+              if not files:
+                  raise RuntimeError(f"No release assets found for {repo} ({tags[key]})")
+              downloaded[key] = files
+              print(f"[{repo} @ {tags[key]}] -> {[p.name for p in files]}")
+
+          webkit_zip = f"ps5-nexus-webkit-bundle-v{ver}.zip"
+          y2jb_zip = f"ps5-nexus-y2jb-bundle-v{ver}.zip"
+
+          common_files = downloaded["loader"] + downloaded["manager"] + downloaded["files"]
+
+          with zipfile.ZipFile(webkit_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              for p in downloaded["webkit"] + common_files:
+                  zf.write(p, arcname=p.name)
+
+          with zipfile.ZipFile(y2jb_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              for p in downloaded["y2jb"] + common_files:
+                  zf.write(p, arcname=p.name)
+
+          summary_lines = [
+              f"- **PS5-Nexus-WebKit** (`{tags['webkit']}`): " + ", ".join(f"`{p.name}`" for p in downloaded["webkit"]),
+              f"- **PS5-Nexus-Y2JB** (`{tags['y2jb']}`): " + ", ".join(f"`{p.name}`" for p in downloaded["y2jb"]),
+              f"- **PS5-Nexus-Loader** (`{tags['loader']}`): " + ", ".join(f"`{p.name}`" for p in downloaded["loader"]),
+              f"- **PS5-Nexus-Manager** (`{tags['manager']}`): " + ", ".join(f"`{p.name}`" for p in downloaded["manager"]),
+              f"- **PS5-Nexus-Files** (`{tags['files']}`): " + ", ".join(f"`{p.name}`" for p in downloaded["files"]),
+          ]
+          Path("component_summary.md").write_text("\n".join(summary_lines) + "\n", encoding="utf-8")
+
+          gh_out = os.environ["GITHUB_OUTPUT"]
+          with open(gh_out, "a", encoding="utf-8") as f:
+              f.write(f"webkit_zip={webkit_zip}\n")
+              f.write(f"y2jb_zip={y2jb_zip}\n")
+          PY
+          sha256sum "${{ steps.bundle.outputs.webkit_zip }}" "${{ steps.bundle.outputs.y2jb_zip }}" > sha256sums.txt
+          unzip -l "${{ steps.bundle.outputs.webkit_zip }}"
+          unzip -l "${{ steps.bundle.outputs.y2jb_zip }}"
+          rm -rf bundle_stage
+
+      - name: Delete previous releases and publish official release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          WEBKIT_ZIP: ${{ steps.bundle.outputs.webkit_zip }}
+          Y2JB_ZIP: ${{ steps.bundle.outputs.y2jb_zip }}
+        run: |
+          for OLD in $(gh release list --limit 50 --json tagName --jq '.[].tagName'); do
+            if [ "$OLD" != "$TAG" ]; then
+              gh release delete "$OLD" --yes --cleanup-tag || true
+            fi
+          done
+
+          cat <<EOF > release_notes.md
+          > **Testing Disclaimer:** Please test carefully before relying on new builds on your console. Jailbreak payloads interact directly with low-level PS5 kernel and system services and may cause **system instability, unexpected reboots, or kernel panics**.
+
+          ## PS5 Nexus ${TAG}
+
+          All-in-one **100% offline** PS5 Nexus release bundles &mdash; keeping your console disconnected and safe from accidental firmware updates.
+
+          ### Included Bundles
+          - \`${WEBKIT_ZIP}\` &mdash; WebKit PC/Mac host (\`.exe\` &amp; \`.py\`), WebKit installer ELF, **PS5 Nexus Loader**, **PS5 Nexus Manager**, and **PS5 Nexus Files**
+          - \`${Y2JB_ZIP}\` &mdash; Y2JB \`download0.dat\`, \`y2jb_update.zip\`, **PS5 Nexus Loader**, **PS5 Nexus Manager**, and **PS5 Nexus Files**
+          - \`sha256sums.txt\` &mdash; SHA-256 checksums for both bundle archives
+
+          ### Bundled Component Versions
+          $(cat component_summary.md)
+          For step-by-step **Not Yet Jailbroken** and **Already Jailbroken** setup guides, see the [README](https://github.com/Edigax/PS5-Nexus#setup-instructions).
+
+          \`\`\`
+          $(cat sha256sums.txt)
+          \`\`\`
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --prerelease=false --title "$TAG" --notes-file release_notes.md
+            gh release upload "$TAG" "$WEBKIT_ZIP" "$Y2JB_ZIP" sha256sums.txt --clobber
+          else
+            gh release create "$TAG" "$WEBKIT_ZIP" "$Y2JB_ZIP" sha256sums.txt \
+              --target "$GITHUB_SHA" \
+              --title "$TAG" \
+              --notes-file release_notes.md
+          fi
