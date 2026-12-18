@@ -141,9 +141,9 @@ jobs:
               f.write(f"webkit_zip={webkit_zip}\n")
               f.write(f"y2jb_zip={y2jb_zip}\n")
           PY
-          sha256sum "${{ steps.bundle.outputs.webkit_zip }}" "${{ steps.bundle.outputs.y2jb_zip }}" > sha256sums.txt
-          unzip -l "${{ steps.bundle.outputs.webkit_zip }}"
-          unzip -l "${{ steps.bundle.outputs.y2jb_zip }}"
+          sha256sum "ps5-nexus-webkit-bundle-v${VERSION}.zip" "ps5-nexus-y2jb-bundle-v${VERSION}.zip" > sha256sums.txt
+          unzip -l "ps5-nexus-webkit-bundle-v${VERSION}.zip"
+          unzip -l "ps5-nexus-y2jb-bundle-v${VERSION}.zip"
           rm -rf bundle_stage
 
       - name: Delete previous releases and publish official release
